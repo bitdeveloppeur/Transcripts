@@ -109,15 +109,22 @@
                         <div id="transcription-text" class="bg-gray-50 p-4 rounded-lg max-h-64 overflow-y-auto text-gray-700"></div>
                     </div>
 
-                    <!-- Download Button -->
-                    <div class="flex gap-4">
-                        <button id="download-pdf" 
-                                class="flex-1 bg-green-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-green-700 transition duration-200">
-                            <i class="fas fa-download mr-2"></i>
-                            Télécharger le PDF
-                        </button>
+                    <!-- Download Buttons -->
+                    <div class="grid grid-cols-1 gap-4 mb-4">
+                        <div class="flex gap-4">
+                            <button id="download-pdf" 
+                                    class="flex-1 bg-green-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-green-700 transition duration-200">
+                                <i class="fas fa-file-pdf mr-2"></i>
+                                Télécharger le PDF
+                            </button>
+                            <button id="download-docx" 
+                                    class="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-blue-700 transition duration-200">
+                                <i class="fas fa-file-word mr-2"></i>
+                                Télécharger Word
+                            </button>
+                        </div>
                         <button id="new-transcription" 
-                                class="flex-1 bg-gray-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-gray-700 transition duration-200">
+                                class="w-full bg-gray-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-gray-700 transition duration-200">
                             <i class="fas fa-redo mr-2"></i>
                             Nouvelle transcription
                         </button>
@@ -262,9 +269,13 @@
                     document.getElementById('transcription-text').textContent = data.transcription;
                     results.classList.remove('hidden');
                     
-                    // Setup download button
+                    // Setup download buttons
                     document.getElementById('download-pdf').onclick = () => {
                         window.location.href = `/download/${data.pdf_filename}`;
+                    };
+                    
+                    document.getElementById('download-docx').onclick = () => {
+                        window.location.href = `/download/${data.docx_filename}`;
                     };
                 } else {
                     showError(data.error || 'Erreur lors de la transcription');

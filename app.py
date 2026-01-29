@@ -6,6 +6,7 @@ import google.generativeai as genai
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.units import inch
+from docx import Document
 import io
 import logging
 
@@ -68,6 +69,22 @@ def create_pdf(transcription_text):
     buffer.seek(0)
     return buffer
 
+def create_docx(transcription_text):
+    """Create Word document from transcription text"""
+    doc = Document()
+    
+    # Add title
+    title = doc.add_heading('Transcription Audio', 0)
+    
+    # Add transcription text
+    doc.add_paragraph(transcription_text)
+    
+    # Save to buffer
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    buffer.seek(0)
+    return buffer
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -120,19 +137,26 @@ def transcribe():
             transcription_text = response.text.strip()
             logger.info("Transcription completed successfully")
             
-            # Create PDF
+            # Create PDF and Word documents
             pdf_buffer = create_pdf(transcription_text)
+            docx_buffer = create_docx(transcription_text)
             
-            # Save PDF temporarily
+            # Save files temporarily
             with tempfile.NamedTemporaryFile(delete=False, suffix='.pdf') as pdf_file:
                 pdf_file.write(pdf_buffer.getvalue())
                 pdf_filename = pdf_file.name
+            
+            with tempfile.NamedTemporaryFile(delete=False, suffix='.docx') as docx_file:
+                docx_file.write(docx_buffer.getvalue())
+                docx_filename = docx_file.name
             
             return jsonify({
                 'success': True,
                 'transcription': transcription_text,
                 'pdf_ready': True,
-                'pdf_filename': os.path.basename(pdf_filename)
+                'pdf_filename': os.path.basename(pdf_filename),
+                'docx_ready': True,
+                'docx_filename': os.path.basename(docx_filename)
             })
             
         except Exception as e:
@@ -156,7 +180,15 @@ def download_file(filename):
         file_path = os.path.join(temp_dir, filename)
         
         if os.path.exists(file_path):
-            return send_file(file_path, as_attachment=True, download_name='transcription.pdf')
+            # Determine download name based on file extension
+            if filename.endswith('.pdf'):
+                download_name = 'transcription.pdf'
+            elif filename.endswith('.docx'):
+                download_name = 'transcription.docx'
+            else:
+                download_name = filename
+            
+            return send_file(file_path, as_attachment=True, download_name=download_name)
         else:
             return jsonify({'error': 'Fichier non trouvé'}), 404
     
