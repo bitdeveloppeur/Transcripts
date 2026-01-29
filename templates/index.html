@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transcription Audio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .upload-area {
+            border: 2px dashed #cbd5e1;
+            transition: all 0.3s ease;
+        }
+        .upload-area.dragover {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">
+                <i class="fas fa-microphone text-blue-600 mr-3"></i>
+                Transcription Audio
+            </h1>
+            <p class="text-gray-600">Transcrivez vos fichiers audio en texte PDF</p>
+        </div>
+
+        <!-- Main Card -->
+        <div class="bg-white rounded-lg shadow-lg p-8">
+            <!-- API Key Input -->
+            <div class="mb-6">
+                <label for="api_key" class="block text-sm font-medium text-gray-700 mb-2">
+                    <i class="fas fa-key mr-2"></i>Clé API Google Gemini
+                </label>
+                <input type="password" id="api_key" name="api_key" 
+                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                       placeholder="AIza..." required>
+                <p class="text-sm text-gray-500 mt-1">
+                    Votre clé API ne sera pas sauvegardée et reste confidentielle
+                </p>
+            </div>
+
+            <!-- File Upload Area -->
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                    <i class="fas fa-file-audio mr-2"></i>Fichier Audio
+                </label>
+                <div id="upload-area" class="upload-area rounded-lg p-8 text-center cursor-pointer">
+                    <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-4"></i>
+                    <p class="text-gray-600 mb-2">Glissez votre fichier audio ici ou cliquez pour sélectionner</p>
+                    <p class="text-sm text-gray-500">Formats supportés: MP3, WAV, M4A, OGG, FLAC, AAC, MPEG, MPG</p>
+                    <input type="file" id="audio_file" name="audio_file" accept=".mp3,.wav,.m4a,.ogg,.flac,.aac,.mpeg,.mpg" class="hidden" required>
+                </div>
+                <div id="file-info" class="mt-3 hidden">
+                    <div class="flex items-center justify-between bg-blue-50 p-3 rounded-lg">
+                        <div class="flex items-center">
+                            <i class="fas fa-file-audio text-blue-600 mr-3"></i>
+                            <span id="file-name" class="text-sm font-medium text-gray-700"></span>
+                        </div>
+                        <button id="remove-file" class="text-red-500 hover:text-red-700">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Transcribe Button -->
+            <button id="transcribe-btn" 
+                    class="w-full bg-blue-600 text-white py-3 px-6 rounded-lg font-medium hover:bg-blue-700 transition duration-200 disabled:bg-gray-400 disabled:cursor-not-allowed">
+                <i class="fas fa-play mr-2"></i>
+                Lancer la transcription
+            </button>
+
+            <!-- Loading State -->
+            <div id="loading" class="hidden mt-6">
+                <div class="flex flex-col items-center">
+                    <div class="spinner mb-4"></div>
+                    <p class="text-gray-600">Transcription en cours...</p>
+                    <p class="text-sm text-gray-500 mt-2">Cela peut prendre quelques minutes selon la taille du fichier</p>
+                </div>
+            </div>
+
+            <!-- Results -->
+            <div id="results" class="hidden mt-6">
+                <div class="border-t pt-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-check-circle text-green-600 mr-2"></i>
+                        Transcription terminée
+                    </h3>
+                    
+                    <!-- Transcription Text -->
+                    <div class="mb-6">
+                        <h4 class="text-sm font-medium text-gray-700 mb-2">Texte transcrit:</h4>
+                        <div id="transcription-text" class="bg-gray-50 p-4 rounded-lg max-h-64 overflow-y-auto text-gray-700"></div>
+                    </div>
+
+                    <!-- Download Button -->
+                    <div class="flex gap-4">
+                        <button id="download-pdf" 
+                                class="flex-1 bg-green-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-green-700 transition duration-200">
+                            <i class="fas fa-download mr-2"></i>
+                            Télécharger le PDF
+                        </button>
+                        <button id="new-transcription" 
+                                class="flex-1 bg-gray-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-gray-700 transition duration-200">
+                            <i class="fas fa-redo mr-2"></i>
+                            Nouvelle transcription
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Error Message -->
+            <div id="error-message" class="hidden mt-4">
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+                    <i class="fas fa-exclamation-triangle mr-2"></i>
+                    <span id="error-text"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Instructions -->
+        <div class="mt-8 bg-blue-50 rounded-lg p-6">
+            <h3 class="text-lg font-semibold text-gray-800 mb-3">
+                <i class="fas fa-info-circle text-blue-600 mr-2"></i>
+                Comment utiliser
+            </h3>
+            <ol class="list-decimal list-inside space-y-2 text-gray-700">
+                <li>Entrez votre clé API Google Gemini (disponible sur <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-blue-600 hover:underline">AI Studio Google</a>)</li>
+                <li>Upload votre fichier audio en le glissant ou en cliquant sur la zone</li>
+                <li>Cliquez sur "Lancer la transcription"</li>
+                <li>Téléchargez votre transcription en PDF une fois terminée</li>
+            </ol>
+            <p class="text-sm text-gray-600 mt-4">
+                <strong>Note:</strong> L'application utilise le modèle Gemini 2.5 Flash de Google pour une transcription de haute qualité.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // File upload handling
+        const uploadArea = document.getElementById('upload-area');
+        const fileInput = document.getElementById('audio_file');
+        const fileInfo = document.getElementById('file-info');
+        const fileName = document.getElementById('file-name');
+        const removeFileBtn = document.getElementById('remove-file');
+        
+        // Form elements
+        const apiKeyInput = document.getElementById('api_key');
+        const transcribeBtn = document.getElementById('transcribe-btn');
+        const loading = document.getElementById('loading');
+        const results = document.getElementById('results');
+        const errorMessage = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+
+        // Click to upload
+        uploadArea.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                handleFileSelect(files[0]);
+            }
+        });
+
+        // File selection
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            fileName.textContent = `${file.name} (${formatFileSize(file.size)})`;
+            fileInfo.classList.remove('hidden');
+            uploadArea.classList.add('hidden');
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Remove file
+        removeFileBtn.addEventListener('click', () => {
+            fileInput.value = '';
+            fileInfo.classList.add('hidden');
+            uploadArea.classList.remove('hidden');
+        });
+
+        // Transcription
+        transcribeBtn.addEventListener('click', async () => {
+            // Validation
+            const apiKey = apiKeyInput.value.trim();
+            const file = fileInput.files[0];
+
+            if (!apiKey) {
+                showError('Veuillez entrer votre clé API Google Gemini');
+                return;
+            }
+
+            if (!file) {
+                showError('Veuillez sélectionner un fichier audio');
+                return;
+            }
+
+            // Show loading
+            transcribeBtn.disabled = true;
+            loading.classList.remove('hidden');
+            results.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+
+            // Create form data
+            const formData = new FormData();
+            formData.append('api_key', apiKey);
+            formData.append('audio_file', file);
+
+            try {
+                const response = await fetch('/transcribe', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Show results
+                    document.getElementById('transcription-text').textContent = data.transcription;
+                    results.classList.remove('hidden');
+                    
+                    // Setup download button
+                    document.getElementById('download-pdf').onclick = () => {
+                        window.location.href = `/download/${data.pdf_filename}`;
+                    };
+                } else {
+                    showError(data.error || 'Erreur lors de la transcription');
+                }
+            } catch (error) {
+                showError('Erreur de connexion au serveur');
+            } finally {
+                transcribeBtn.disabled = false;
+                loading.classList.add('hidden');
+            }
+        });
+
+        // New transcription
+        document.getElementById('new-transcription').addEventListener('click', () => {
+            // Reset form
+            apiKeyInput.value = '';
+            fileInput.value = '';
+            fileInfo.classList.add('hidden');
+            uploadArea.classList.remove('hidden');
+            results.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+        });
+
+        function showError(message) {
+            errorText.textContent = message;
+            errorMessage.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
